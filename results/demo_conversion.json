@@ -1,0 +1,18 @@
+{
+  "episodes_in": 50,
+  "episodes_kept": 50,
+  "total_steps": 2067,
+  "steps_in": 2067,
+  "frac_clipped": 0.0,
+  "frac_clamped": 0.0,
+  "attempts": 50,
+  "demonstrator_failures": 0,
+  "failed_seeds": [],
+  "relabelled": {
+    "transitions": 2067,
+    "episodes": 50,
+    "success_rate": 1.0,
+    "mean_return": 13.39102589835602,
+    "mean_length": 41.34
+  }
+}

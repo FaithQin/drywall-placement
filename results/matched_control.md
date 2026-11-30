@@ -1,0 +1,13 @@
+Validation seeds 5000 to 5049, not test seeds. bc_matched is IQL's training code with beta = 0 on the same offline data, steps, optimiser, network and final-step weights as iql, so the advantage weighting is the only difference between them. The iql settings were themselves chosen on the randomized validation seeds with training seed 0, so the iql row is optimistic for iql there.
+
+| policy | condition | success | rate (95% Wilson) | per seed | clean success | clean rate (95% Wilson) | strict success | strict rate (95% Wilson) | no contact at release (share of succ) | release speed mm/s (succ, median) | action change (mean) | force viol. | collision | success | no_grasp | dropped_in_transit | dropped_at_wall | timeout_holding | timeout_other |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| bc_matched | nominal | 23/150 | 0.15 (0.10 to 0.22) | 0.18 / 0.02 / 0.26 | 17/150 | 0.11 (0.07 to 0.17) | 15/150 | 0.10 (0.06 to 0.16) | 0.00 | 7.7 | 0.074 | 0.04 | 0.03 | 23 | 121 | 5 | 1 | 0 | 0 |
+| iql | nominal | 131/150 | 0.87 (0.81 to 0.92) | 0.98 / 0.68 / 0.96 | 108/150 | 0.72 (0.64 to 0.79) | 102/150 | 0.68 (0.60 to 0.75) | 0.04 | 12.2 | 0.220 | 0.15 | 0.00 | 131 | 14 | 0 | 4 | 1 | 0 |
+| bc_offline | nominal | 0/150 | 0.00 (0.00 to 0.02) | 0.00 / 0.00 / 0.00 | 0/150 | 0.00 (0.00 to 0.02) | 0/150 | 0.00 (0.00 to 0.02) | n/a | n/a | 0.016 | 0.00 | 0.00 | 0 | 149 | 0 | 0 | 1 | 0 |
+| bc_matched | randomized | 28/150 | 0.19 (0.13 to 0.26) | 0.24 / 0.04 / 0.28 | 17/150 | 0.11 (0.07 to 0.17) | 15/150 | 0.10 (0.06 to 0.16) | 0.04 | 6.1 | 0.205 | 0.07 | 0.00 | 28 | 113 | 7 | 1 | 1 | 0 |
+| iql | randomized | 147/150 | 0.98 (0.94 to 0.99) | 1.00 / 0.96 / 0.98 | 119/150 | 0.79 (0.72 to 0.85) | 107/150 | 0.71 (0.64 to 0.78) | 0.06 | 11.9 | 0.263 | 0.19 | 0.00 | 147 | 2 | 0 | 1 | 0 | 0 |
+| bc_offline | randomized | 0/150 | 0.00 (0.00 to 0.02) | 0.00 / 0.00 / 0.00 | 0/150 | 0.00 (0.00 to 0.02) | 0/150 | 0.00 (0.00 to 0.02) | n/a | n/a | 0.175 | 0.00 | 0.00 | 0 | 150 | 0 | 0 | 0 | 0 |
+| bc_matched | shifted | 7/150 | 0.05 (0.02 to 0.09) | 0.06 / 0.02 / 0.06 | 6/150 | 0.04 (0.02 to 0.08) | 1/150 | 0.01 (0.00 to 0.04) | 0.57 | 104.6 | 0.341 | 0.02 | 0.01 | 7 | 126 | 6 | 4 | 7 | 0 |
+| iql | shifted | 84/150 | 0.56 (0.48 to 0.64) | 0.62 / 0.50 / 0.56 | 66/150 | 0.44 (0.36 to 0.52) | 49/150 | 0.33 (0.26 to 0.41) | 0.05 | 41.7 | 0.320 | 0.12 | 0.01 | 84 | 37 | 0 | 21 | 8 | 0 |
+| bc_offline | shifted | 0/150 | 0.00 (0.00 to 0.02) | 0.00 / 0.00 / 0.00 | 0/150 | 0.00 (0.00 to 0.02) | 0/150 | 0.00 (0.00 to 0.02) | n/a | n/a | 0.309 | 0.00 | 0.03 | 0 | 150 | 0 | 0 | 0 | 0 |
