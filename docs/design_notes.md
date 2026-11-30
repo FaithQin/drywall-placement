@@ -208,15 +208,28 @@ Letting go of a held panel is one label per episode, so for the release weight t
 | Setting | Value | How it was chosen |
 | --- | --- | --- |
 | BC learning rate | 3e-4 (AdamW, weight decay 1e-4, batch 256, 20000 steps) | `02_train_bc.py --select`: 1e-3 against 3e-4 on the plain variant, all 50 demonstrations, training seed 0, by held-out demonstration loss only (`results/bc_selection.md`) |
-| BC early stopping | weights with the lowest loss on a tenth of the episodes, split by whole episode: 5 of 50 demonstrations (1 of 10, 2 of 20) | fixed |
+| BC early stopping | weights with the lowest loss on a tenth of the episodes, split by whole episode: 5 of 50 demonstrations (1 of 10, 2 of 20). `BCConfig(select_best=False)` keeps the final weights instead | fixed for every reported BC checkpoint, later checked against final weights (below) |
 | BC variant (release weight and multi-scale inputs) | both on | `02_train_bc.py --ladder`: rollouts on 50 nominal validation seeds, training seed 0 only, which later proved the strongest of the three BC seeds. Plain 0 of 50, with release weight 0 of 50, with both 47 of 50 |
 | IQL reward scale | 1 | `04_train_iql.py --diagnose 1.0,0.1 --steps 10000`, no rollouts: at 0.1, 99 percent of policy weights sit within 0.5 of one, so IQL would reduce to BC (`results/iql_reward_scale.md`) |
-| IQL expectile and beta | 0.9 and 3 | `04_train_iql.py --select`: grid of expectile 0.7 or 0.9 and beta 1, 3 or 10, training seed 0, rollouts on 50 randomized validation seeds, by most successes, then fewer force violations, then smaller beta (`results/iql_selection.md`) |
+| IQL expectile and beta | 0.9 and 3 | `04_train_iql.py --select`: grid of expectile 0.7 or 0.9 and beta 1, 3 or 10, training seed 0, rollouts on 50 randomized validation seeds, by most successes, then fewer force violations, then smaller beta (`results/iql_selection.md`). Because successes come first, expectile 0.9 and beta 3 (50 of 50, force violations 0.24) won over expectile 0.7 and beta 3 (49 of 50, 0.12), and the force tie-break only separated it from expectile 0.7 and beta 10 (50 of 50, 0.66) |
 | IQL other | Adam at 3e-4 for V, Q and the policy, batch 256, discount 0.99, target update 0.005, weight cap 100, 50000 steps, final weights, same release weight and inputs as BC | fixed |
 
 The chosen values are constants in `drywall/experiment.py` (`BC_LR`, `USE_RELEASE_WEIGHT`, `MULTISCALE`, `IQL_SETTINGS`). Both the BC ladder and the IQL grid selected models by simulator rollouts on validation seeds, and IQL got more selection effort than BC.
 
 The recipes differ between the BC runs and IQL. `train_bc` uses AdamW with weight decay, 20000 steps, early stopping on held-out episodes and a normaliser fitted on the training split. `train_iql` uses Adam without weight decay, 50000 steps, all the data, the final weights and a normaliser fitted on all of it. The matched control, `bc_matched` (`07_supplementary.py --matched`), is `train_iql` at beta 0, where every weight is 1, so it differs from IQL only in the advantage weighting (`test_policy_loss_with_beta_zero_matches_bc_with_release_weight_and_multiscale`).
+
+The held-out loss that picks each BC checkpoint is the motion error plus the suction cross-entropy with release steps weighted by 30, and the suction part dominates it. For BC from 50 demonstrations it is 88 to 92 percent of the loss at the kept step and 98 to 100 percent at step 20000, while the motion error barely moves (0.0065 to 0.0077 at the kept step, 0.0062 to 0.0078 at the end, `results/bc_final_weights.md`). So the rule picked the step where the release output was best calibrated on 5 episodes and said little about the motion. `07_supplementary.py --bc-final` retrains BC and filtered offline BC with `select_best=False`, and each run retraced the reported run's validation loss at all 400 checks, so they are the same runs with a different step kept. On validation seeds 5000 to 5049 BC from 50 demonstrations moves from 0.56 to 0.68 success, 0.47 to 0.61 clean and 0.42 to 0.59 strict on nominal, with per-seed success going from 0.94, 0.34 and 0.40 to 0.68, 0.54 and 0.82. On randomized it moves from 0.65 to 0.68 success and on shifted from 0.20 to 0.19. The test-block BC numbers in the report are the early-stopped checkpoints, and nothing in this check touched a test block.
+
+The controls for what the reward adds ran on validation seeds unless the table names a test block (`results/matched_control.md`, `results/bc_final_weights.md`, `results/table.md`).
+
+| Control | Data | Nominal / randomized / shifted success | What it isolates |
+| --- | --- | --- | --- |
+| `bc_matched` | all offline data, IQL's code at beta 0 | 0.15 / 0.19 / 0.05 | the advantage weighting, with every other part of IQL's recipe equal |
+| `bc_offline_success_final` | the successful offline episodes, BC with final weights | 0.43 / 0.58 / 0.31 | filtering to good episodes without a reward |
+| `iql` | all offline data | 0.87 / 0.98 / 0.56 | the reference for both, optimistic on randomized where its settings were chosen |
+| `bc_offline` (first test block) | all offline data, BC with early stopping | 0 of 900 | not retrained with final weights, so its zero may partly come from the stopping rule |
+
+Filtering to successful episodes covers 39 to 51 percent of the gap between the matched control and IQL, so the weighting does more than filtering alone. Against BC with final weights, IQL leads on success in every condition with intervals that don't overlap (0.87, 0.98 and 0.56 against 0.68, 0.68 and 0.19), while its nominal clean and strict leads (0.72 against 0.61, 0.68 against 0.59) fall within the intervals. BC learns from 2,067 demonstration transitions and IQL from 46,308 offline transitions (`results/demo_conversion.json`, `results/offline_composition.md`).
 
 ## 11. Offline and online RL here
 
@@ -297,6 +310,7 @@ Pooling three training seeds into one Wilson interval treats 300 episodes as ind
 | `matched_control.md`, `matched_control_episodes.json` | validation seeds: the matched control against IQL and plain offline BC |
 | `shift_factors.md`, `shift_factors_episodes.json` | validation seeds: each shift factor alone, for the scripted reference, BC, IQL and IQL from BC |
 | `bc_selection.md` | BC learning rate comparison, the release weight, and the variant ladder |
+| `bc_final_weights.md`, `bc_final_weights_episodes.json` | validation seeds: BC and filtered offline BC with final weights against the reported checkpoints and IQL, and the held-out loss split into motion and suction at the kept and final steps |
 | `iql_reward_scale.md`, `iql_selection.md`, `iql_selection.json` | the reward scale diagnostic and the IQL grid on validation seeds |
 | `offline_composition.md` | episodes, transitions, success rate and return of each offline source |
 | `demo_conversion.json` | demonstration attempts, conversion counts and the relabelled dataset summary |

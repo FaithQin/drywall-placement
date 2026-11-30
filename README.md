@@ -1,14 +1,18 @@
 # Drywall panel placement from demonstrations and offline RL
 
+Faith Qin, November 30, 2026
+
 This repo is a MuJoCo simulation of drywall placement in which a 6-DoF arm with a suction pad picks a 0.6 m x 0.4 m drywall panel off a rack, turns it upright and places it flush on a wall inside a target region. It synthesises handheld UMI-style demonstrations of the task and converts them to robot data, trains behaviour cloning (BC) on them and Implicit Q-Learning (IQL) on a fixed offline dataset, and evaluates every policy on held-out seeds under three conditions.
 
-![scripted rollout](media/scripted_rollout.gif)
+![IQL rollout](media/iql_rollout.gif)
 
-A captioned walkthrough of the cell, a scripted demonstration, both learned policies and a failure case runs 2 min 36 s and is in [`media/demo.mp4`](media/demo.mp4).
+A captioned walkthrough of the cell, a scripted demonstration, both learned policies, the matched control and two failure cases runs 3 min 3 s and is in [`media/demo.mp4`](media/demo.mp4) (download, 17 MB).
 
 ## Result
 
-Every learned policy ran 300 test episodes per condition (100 seeds times three training seeds), and each result is given as success / clean success (no force violation, no collision) / strict success (clean, and touching the wall and nearly still at release). On the nominal condition IQL scores 0.90 / 0.74 / 0.71, IQL started from BC scores 0.97 / 0.63 / 0.61 and BC from 50 demonstrations scores 0.49 / 0.33 / 0.29, while the scripted reference scores 1.00 / 1.00 / 0.98. IQL from BC is ahead of IQL from scratch on raw success, though only within seed noise, and the order flips once force violations, collisions and the way the panel is let go are counted, with IQL from scratch ahead on clean and strict success on nominal and randomized and the two level under shift. The learned policies exceed the 300 N wall force limit in 8 to 58 percent of episodes, depending on policy and condition. Full tables are in `results/table.md` and the report.
+IQL trained on the offline data places the panel in 90 percent of nominal test episodes, and in 71 percent under the strict measure, which also requires wall contact, a nearly still panel and no force violation or collision. A matched control that runs IQL's own code without the advantage weighting reaches 15 percent on nominal validation seeds against IQL's 87, and BC trained only on the successful offline episodes gets a bit under half of that gap (43 percent). BC's reported numbers are understated by its early-stopping rule, and with final weights BC from 50 demonstrations rises on nominal validation seeds from 0.56 to 0.68 success and from 0.42 to 0.59 strict. I'd ship IQL from scratch, because it leads on clean and strict success on nominal and randomized, with fewer force violations than IQL started from BC, and I'd run it with a guarded final move and a force limit below it.
+
+Full tables are in `results/table.md`, and the comparison is in the report.
 
 ## What is in the repo
 
@@ -22,14 +26,15 @@ Every learned policy ran 300 test episodes per condition (100 seeds times three 
 | `scripts/04_train_iql.py` | IQL, BC on the offline data, and IQL started from BC. `--diagnose` checks the reward scale and `--select` picks expectile and beta |
 | `scripts/05_evaluate.py` | the evaluation on the first test block. `--from-recorded` rebuilds the tables from the recorded episodes without running any, and `--replay` reruns the recorded episodes exactly to log contact, release speed and action change |
 | `scripts/06_make_figures.py` | figures, and GIFs made by replaying recorded test episodes |
-| `scripts/07_supplementary.py` | BC on the successful offline episodes on the second test block, the per-factor shift breakdown on validation seeds, `--matched` for the matched control on validation seeds, `--replay` for the exact replay of the second block |
+| `scripts/07_supplementary.py` | BC on the successful offline episodes on the second test block, the per-factor shift breakdown on validation seeds, `--matched` for the matched control on validation seeds, `--bc-final` for BC retrained with its final weights on validation seeds, `--replay` for the exact replay of the second block |
 | `scripts/run_all.sh` | runs scripts 01 to 07 in order |
 | `scripts/record_rollout.py` | records one scripted episode as a GIF |
-| `tests/` | 232 pytest tests, including a quick run of the whole pipeline in a temporary folder |
+| `tests/` | 236 pytest tests, including a quick run of the whole pipeline in a temporary folder |
 | `docs/design_notes.md` | observation and action tables, controller, reward, conversion, assumptions, network, evaluation protocol, limitations, guide to `results/` |
 | `report/report.md` | the four-page report (`report/build.sh` makes `report/report.pdf`) |
 | `report/deployment_proposal.md` | the deployment and sim-to-real proposal |
-| `media/` | rollout GIFs |
+| `media/` | rollout GIFs and the captioned walkthrough video `demo.mp4` |
+| `results/bc_final_weights.md` | BC and filtered offline BC retrained with final weights, on validation seeds, with the validation loss split into motion and suction |
 
 ## Reproducing
 
@@ -59,7 +64,7 @@ python scripts/06_make_figures.py
 python scripts/07_supplementary.py             # second test block control, shift breakdown, matched control
 ```
 
-`python scripts/07_supplementary.py --matched` runs only the matched control. The selection runs that chose the settings all use validation seeds.
+`python scripts/07_supplementary.py --matched` runs only the matched control, and `python scripts/07_supplementary.py --bc-final` runs only the final-weights BC check behind `results/bc_final_weights.md`. The selection runs that chose the settings all use validation seeds.
 
 ```
 python scripts/02_train_bc.py --select                    # learning rate, by held-out demonstration loss
