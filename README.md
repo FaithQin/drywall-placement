@@ -4,6 +4,8 @@ This repo is a MuJoCo simulation of drywall placement in which a 6-DoF arm with 
 
 ![scripted rollout](media/scripted_rollout.gif)
 
+A captioned walkthrough of the cell, a scripted demonstration, both learned policies and a failure case runs 2 min 36 s and is in [`media/demo.mp4`](media/demo.mp4).
+
 ## Result
 
 Every learned policy ran 300 test episodes per condition (100 seeds times three training seeds), and each result is given as success / clean success (no force violation, no collision) / strict success (clean, and touching the wall and nearly still at release). On the nominal condition IQL scores 0.90 / 0.74 / 0.71, IQL started from BC scores 0.97 / 0.63 / 0.61 and BC from 50 demonstrations scores 0.49 / 0.33 / 0.29, while the scripted reference scores 1.00 / 1.00 / 0.98. IQL from BC is ahead of IQL from scratch on raw success, though only within seed noise, and the order flips once force violations, collisions and the way the panel is let go are counted, with IQL from scratch ahead on clean and strict success on nominal and randomized and the two level under shift. The learned policies exceed the 300 N wall force limit in 8 to 58 percent of episodes, depending on policy and condition. Full tables are in `results/table.md` and the report.
