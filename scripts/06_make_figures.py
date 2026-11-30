@@ -36,7 +36,7 @@ from drywall.rollout import run_policy_episode  # noqa: E402
 from drywall.video import save_gif  # noqa: E402
 
 GIF_SIZE = (270, 480)  # height, width: learned policies can run 150 steps, so smaller frames keep the files small
-LABELS = {"scripted": "scripted expert", "bc": "BC (all demos)", "iql": "IQL (offline)",
+LABELS = {"scripted": "scripted reference", "bc": "BC (all demos)", "iql": "IQL (offline)",
           "bc_offline": "BC (offline data)", "bc_iql": "IQL from BC (offline + demos)"}
 # Gray levels and hatches, so the bars stay apart in grayscale and in print.
 FILLS = {"scripted": ("0.15", ""), "bc": ("0.45", ""), "iql": ("0.75", ""),
