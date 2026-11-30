@@ -1,0 +1,10 @@
+[project]
+name = "drywall-placement"
+version = "0.1.0"
+description = "Drywall panel placement: scripted demos, behaviour cloning and offline RL in MuJoCo"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+markers = ["slow: rollouts that take more than a few seconds"]
