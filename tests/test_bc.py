@@ -199,3 +199,53 @@ def test_bc_trains_with_both_switches():
     obs, actions, ep = linear_sign_data(episodes=6, steps=20, seed=4)
     policy, _ = train_bc(obs, actions, ep, BCConfig(steps=20, release_weight=3.0, multiscale=True, **FAST))
     assert policy.multiscale
+
+
+from dataclasses import replace  # noqa: E402
+
+
+def noise_labels(episodes: int, steps: int, seed: int):
+    """Actions drawn at random, unrelated to the observation, so the held-out loss rises as the network memorises."""
+    rng = np.random.default_rng(seed)
+    obs = rng.normal(size=(episodes * steps, OBS_DIM)).astype(np.float32)
+    actions = np.clip(rng.normal(scale=0.5, size=(episodes * steps, 7)), -0.95, 0.95).astype(np.float32)
+    actions[:, 6] = np.where(rng.random(episodes * steps) > 0.5, 1.0, -1.0)
+    return obs, actions, np.repeat(np.arange(episodes), steps).astype(np.int32)
+
+
+def same_weights(a: MLPPolicy, b: MLPPolicy) -> bool:
+    return all(torch.equal(x, y) for x, y in zip(weights(a), weights(b)))
+
+
+def test_select_best_false_returns_the_weights_after_the_last_step():
+    assert BCConfig().select_best is True
+    obs, actions, ep = noise_labels(episodes=10, steps=20, seed=5)
+    cfg = BCConfig(steps=200, eval_every=10, lr=3e-3, **FAST)
+    best, h_best = train_bc(obs, actions, ep, cfg)
+    final, h_final = train_bc(obs, actions, ep, replace(cfg, select_best=False))
+    assert h_best["best_step"] < cfg.steps  # the two rules have to disagree for the check to mean anything
+    # References built without the switch: one check at the last step, and a run that stops at the best step.
+    only_last, h_last = train_bc(obs, actions, ep, replace(cfg, eval_every=cfg.steps))
+    stop_at_best, _ = train_bc(obs, actions, ep, replace(cfg, steps=h_best["best_step"], eval_every=h_best["best_step"]))
+    assert h_last["step"] == [cfg.steps]
+    assert same_weights(final, only_last)
+    assert same_weights(best, stop_at_best)
+    assert not same_weights(best, final)
+    # The switch changes the returned weights only, never the training run or what the history records.
+    assert h_final["step"] == h_best["step"] and h_final["val_loss"] == h_best["val_loss"]
+    assert h_final["best_step"] == h_best["best_step"]
+
+
+def test_history_splits_the_validation_loss_into_motion_and_suction():
+    obs, actions, ep = linear_sign_data(episodes=10, steps=20, seed=6)
+    cfg = BCConfig(steps=120, eval_every=40, suction_weight=2.0, release_weight=3.0, select_best=False, **FAST)
+    policy, h = train_bc(obs, actions, ep, cfg)
+    assert len(h["val_motion_se"]) == len(h["val_suction_ce"]) == len(h["step"]) == 3
+    for loss, motion, suction in zip(h["val_loss"], h["val_motion_se"], h["val_suction_ce"]):
+        assert loss == pytest.approx(motion + 2.0 * suction, rel=1e-5)
+    # The last entries are the errors of the returned final weights on the held-out episodes, release weight included.
+    val = np.isin(ep, h["val_episodes"])
+    with torch.no_grad():
+        motion_se, suction_bce = action_errors(policy, torch.as_tensor(obs[val]), torch.as_tensor(actions[val]), 3.0)
+    assert h["val_motion_se"][-1] == pytest.approx(motion_se.mean().item(), rel=1e-5)
+    assert h["val_suction_ce"][-1] == pytest.approx(suction_bce.mean().item(), rel=1e-5)

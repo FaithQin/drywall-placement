@@ -161,3 +161,54 @@ def test_replay_reproduces_every_recorded_episode_and_keeps_the_tables(out_root)
         assert "matched its record" in run.stdout
         assert json.loads(path.read_text()) == before, script
         assert (out_root / "results" / table).read_text() == old_table, script
+
+
+FINAL_POLICIES = ("bc_final", "bc", "bc_offline_success_final", "bc_offline_success", "iql")
+
+
+def checkpoint_bytes(root: Path) -> dict:
+    return {p.name: p.read_bytes() for p in (root / "checkpoints").glob("*.pt")}
+
+
+@pytest.fixture(scope="module")
+def bc_final_runs(out_root):
+    """--bc-final run twice, the second time to see that it keeps the checkpoints the first one wrote."""
+    before, runs = checkpoint_bytes(out_root), []
+    for _ in range(2):
+        run = subprocess.run([sys.executable, str(REPO / "scripts" / "07_supplementary.py"), "--quick", "--bc-final",
+                              "--out-root", str(out_root)], cwd=REPO, capture_output=True, text=True)
+        assert run.returncode == 0, run.stderr[-4000:]
+        runs.append((run.stdout, checkpoint_bytes(out_root)))
+    return before, runs
+
+
+def test_bc_final_adds_checkpoints_and_never_overwrites_one(bc_final_runs):
+    before, ((_, after_first), (second_out, after_second)) = bc_final_runs
+    new = {f"{name}_final_seed{k}.pt" for name in ("bc", "bc_offline_success") for k in (0, 1, 2)}
+    assert not new & set(before) and set(after_first) == set(before) | new
+    assert all(after_first[name] == data for name, data in before.items())
+    assert after_second == after_first and "kept" in second_out
+
+
+def test_bc_final_compares_final_and_best_weights_on_the_same_validation_episodes(bc_final_runs, out_root):
+    for name in ("bc_final", "bc_offline_success_final"):
+        for k in (0, 1, 2):
+            h = json.loads((out_root / f"results/{name}_history_seed{k}.json").read_text())
+            assert h["select_best"] is False
+            assert len(h["val_motion_se"]) == len(h["val_suction_ce"]) == len(h["step"]) > 0
+    text = (out_root / "results/bc_final_weights.md").read_text()
+    first = text.splitlines()[0]
+    assert first.startswith("Validation seeds") and "test block" in first
+    assert "iql settings were chosen on the randomized validation seeds" in first
+    assert "BC variant" in first and "nominal validation seeds" in first
+    assert "clean success" in text and "strict success" in text and "dropped_at_wall" in text
+    for p in FINAL_POLICIES:
+        for c in CONDITIONS:
+            assert re.search(rf"^\| {p} \| {c} \|", text, re.MULTILINE), (p, c)
+    for k in (0, 1, 2):  # best step and both loss parts at the best and the last step, retraced from the reported run
+        assert re.search(rf"^\| bc \| {k} \| \d+ \|( \d+\.\d+ \|){{4}} yes \|$", text, re.MULTILINE), k
+        assert re.search(rf"^\| bc_offline_success \| {k} \| \d+ \|( \d+\.\d+ \|){{4}} yes \|$", text, re.MULTILINE), k
+    episodes = json.loads((out_root / "results/bc_final_weights_episodes.json").read_text())
+    assert len(episodes) == len(FINAL_POLICIES) * 3 * len(CONDITIONS)
+    assert len({tuple(s["seed"] for s in rows) for rows in episodes.values()}) == 1  # identical episodes in every row
+    assert all(5000 <= s["seed"] < 5050 for rows in episodes.values() for s in rows)
