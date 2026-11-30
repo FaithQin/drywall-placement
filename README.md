@@ -6,7 +6,7 @@ This repo is a MuJoCo simulation of drywall placement in which a 6-DoF arm with 
 
 ![IQL rollout](media/iql_rollout.gif)
 
-A captioned walkthrough of the cell, a scripted demonstration, both learned policies, the matched control and two failure cases runs 3 min 3 s and is in [`media/demo.mp4`](media/demo.mp4) (download, 17 MB).
+A captioned walkthrough of the cell, a scripted demonstration, both learned policies, the matched control and two failure cases runs 3 min 3 s. [Watch it in the browser](https://faithqin.github.io/drywall-placement/media/demo.mp4), or find the file at [`media/demo.mp4`](media/demo.mp4) (17 MB).
 
 ## Result
 
